@@ -1,0 +1,1 @@
+import {platformHost} from './host.mjs';if(!platformHost(location.hostname))location.replace('/site/');

@@ -55,6 +55,11 @@ export function createClient(config,fetcher=fetch){
  unpublish:org=>rpc('unpublish_storefront',{p_org:id(org)}),
  restore:(org,version)=>{if(!Number.isSafeInteger(version)||version<1)throw Error('Invalid version');return rpc('restore_storefront',{p_org:id(org),p_version:version});},
  storefront:slug=>{if(typeof slug!=='string'||!/^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/.test(slug))throw Error('Invalid storefront slug');return query('published_storefronts',{select:'slug,version,snapshot,published_at',slug:'eq.'+slug,limit:'1'},false);},
+ domainRequests:org=>query('domain_requests',{select:'hostname,status,requested_at,updated_at',...scoped(org),order:'updated_at.desc'}),
+ requestDomain:(org,hostname)=>rpc('request_domain',{p_org:id(org),p_hostname:hostname}),
+ closeDomainRequest:(org,hostname,status)=>rpc('close_domain_request',{p_org:id(org),p_hostname:hostname,p_status:status}),
+ platformDomains:org=>rpc('platform_domains',{p_org:id(org)}),
+ resolveDomain:hostname=>request('/rest/v1/rpc/resolve_domain_record',{method:'POST',data:{p_hostname:hostname},auth:false}),
  publication:org=>query('published_storefronts',{select:'slug,version',org_id:'eq.'+id(org)},false)
  };
 }
