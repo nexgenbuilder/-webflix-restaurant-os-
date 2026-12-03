@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/build-preview.mjs",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": null,
   "installCommand": "echo 'No dependencies for read-only preview'",

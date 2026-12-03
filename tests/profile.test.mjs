@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {fixtures,validateProfile} from '../studio/profile.mjs';
+test('all fictional profiles round trip',()=>{for(const f of fixtures)assert.deepEqual(validateProfile(JSON.parse(JSON.stringify(f))),f)});
+test('rejects unsupported and sensitive fields',()=>{assert.throws(()=>validateProfile({...fixtures[0],secret:'x'}));assert.throws(()=>validateProfile({...fixtures[0],brand:{...fixtures[0].brand,apiKey:'x'}}));assert.throws(()=>validateProfile({...fixtures[0],schemaVersion:2}))});
+test('rejects invalid slugs, time zones, duplicate locations, empty models and invalid prices',()=>{let p=fixtures[0];for(const bad of [{...p,slug:'../bad'},{...p,timezone:'wrong'},{...p,locations:[p.locations[0],p.locations[0]]},{...p,businessModels:[]},{...p,menu:[{...p.menu[0],priceMinor:1.2}]},{...p,menu:[{...p.menu[0],priceMinor:-1}]}])assert.throws(()=>validateProfile(bad))});
