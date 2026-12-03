@@ -1,5 +1,6 @@
 export const viewports=[{name:'desktop',width:1440,height:1000},{name:'tablet',width:768,height:1024},{name:'phone',width:390,height:844}];
 export function inspectDocument(doc=globalThis.document,win=globalThis.window){
+ doc??=globalThis.document;win??=globalThis.window;
  const findings=[];const add=(severity,code,detail)=>findings.push({severity,code,detail:String(detail).slice(0,200)});
  const w=doc.documentElement.clientWidth;const h=doc.documentElement.scrollHeight;
  const visible=e=>{const r=e.getBoundingClientRect(),s=win.getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';};
