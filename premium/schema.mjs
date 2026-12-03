@@ -1,5 +1,5 @@
 // A design document describes a composition, not a restaurant archetype.
-export const variants={hero:['poster','cinema','split'],statement:['banner','manifesto'],story:['offset','diptych','sidecar'],menu:['columns','tasting','tiles'],gallery:['ribbon','mosaic'],visit:['ticket','invitation','split'],footer:['stacked','classic','compact']};
+export const variants={hero:['poster','cinema','split','masthead','gallery'],statement:['banner','manifesto'],story:['offset','diptych','sidecar','feature'],menu:['columns','tasting','tiles','ledger'],gallery:['ribbon','mosaic','panorama'],visit:['ticket','invitation','split'],footer:['stacked','classic','compact']};
 export const fontPairs=['poster','heritage','studio'];
 export const navModes=['ticker','centered','rail'];
 export const densityModes=['compact','balanced','spacious'];

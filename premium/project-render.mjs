@@ -1,0 +1,9 @@
+import {validateProject,pageDNA,defaultLayout,validateLayout} from './project.mjs';import {renderPage,escapeHTML} from './render.mjs';
+export const route=(slug,page)=>'/premium/sites/'+slug+'/'+(page==='home'?'':page+'/');
+export function renderProjectPage(raw,slug,profile,{preview=false}={}){
+ const p=validateProject(raw),page=p.pages.find(x=>x.slug===slug);if(!page)throw Error('Unknown page');
+ const sectionClasses=Object.fromEntries(page.sections.map(s=>{const l=validateLayout(page.layouts[s.id]||defaultLayout);return [s.id,'width-'+l.width+' space-'+l.spacing+' focus-'+l.imagePosition+' mobile-'+l.mobileOrder+' motion-'+l.motion];}));
+ const href=x=>preview?'#'+page.sections[0].id:route(p.slug,x.slug);
+ const links=p.pages.map(x=>({label:x.label,href:href(x),active:x.slug===slug}));
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+escapeHTML(page.title)+' | '+escapeHTML(p.brand.name)+'</title><link rel="stylesheet" href="/premium/site.css"></head><body>'+renderPage(pageDNA(p,page),profile,{sectionClasses,links,homeHref:href(p.pages.find(x=>x.slug==='home'))})+'</body></html>';
+}
