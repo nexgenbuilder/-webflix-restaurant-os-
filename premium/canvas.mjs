@@ -1,3 +1,4 @@
+import {validateEffects} from './art-direction.mjs';
 // Responsive spatial composition. All CSS values are generated from constrained data.
 export const breakpoints={desktop:12,tablet:8,phone:4};
 export const elementTypes=['heading','text','image','button','shape','divider','menu'];
@@ -10,7 +11,7 @@ export function validateCanvas(c,section,page,registry){
  keys(c,['version','gap','elements']);if(c.version!==1||!['none','small','medium','large'].includes(c.gap)||!Array.isArray(c.elements)||c.elements.length<1||c.elements.length>24||!allowedFamilies.includes(section.family))throw Error('Invalid canvas');
  const seen=new Set();
  for(const el of c.elements){
- keys(el,['id','type','text','asset','target','style','placement']);if(typeof el.id!=='string'||!slug.test(el.id)||seen.has(el.id)||!elementTypes.includes(el.type))throw Error('Invalid element ID or type');seen.add(el.id);
+ keys(el,['id','type','text','asset','target','style','placement',...(Object.hasOwn(el,'effects')?['effects']:[])]);if(Object.hasOwn(el,'effects'))validateEffects(el.effects);if(typeof el.id!=='string'||!slug.test(el.id)||seen.has(el.id)||!elementTypes.includes(el.type))throw Error('Invalid element ID or type');seen.add(el.id);
  if(typeof el.text!=='string'||el.text.length>2000||typeof el.asset!=='string'||typeof el.target!=='string')throw Error('Invalid element content');
  if(el.type==='image'){if(!Object.hasOwn(registry,el.asset))throw Error('Unknown canvas image');}else if(el.asset!=='')throw Error('Only image elements reference media');
  if(el.type==='button'){if(!el.text.trim()||!page.sections.some(s=>s.id===el.target))throw Error('Button requires text and a valid destination');}else if(el.target!=='')throw Error('Only buttons have targets');

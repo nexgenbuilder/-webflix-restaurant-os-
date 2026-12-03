@@ -1,3 +1,4 @@
+import {choices as fxChoices,numbers as fxNumbers,makeEffects} from './art-direction.mjs';
 import {allowedFamilies,breakpoints,elementTypes,styles,element,nextPlacement,starterCanvas} from './canvas.mjs';
 const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n;};
 let bp='desktop',selected=null,context='';
@@ -28,6 +29,16 @@ export function mountCanvasEditor(root,{page,section,registry,change}){
  if(e.type==='image')select(wrap,'Photo',Object.entries(registry).map(([id,a])=>[id,a.name||a.alt||id]),e.asset,v=>update(x=>x.asset=v));
  if(e.type==='button')select(wrap,'Destination',page.sections.map(s=>[s.id,s.id]),e.target,v=>update(x=>x.target=v));
  for(const [k,options] of Object.entries(styles))select(wrap,k,options,e.style[k],v=>update(x=>x.style[k]=v));
+ const art=el('details',undefined,'art-inspector');const summary=el('summary','Advanced art direction');art.append(summary);wrap.append(art);
+ const fx=e.effects;if(!fx){button(art,'Customize typography & effects',()=>update(x=>x.effects=makeEffects()));}else{
+ art.open=true;button(art,'Reset art direction',()=>update(x=>delete x.effects));
+ const pick=(k,v)=>update(x=>x.effects=makeEffects({...x.effects,[k]:v}));
+ for(const [k,opts] of Object.entries(fxChoices)){if(['filter','focus','hover'].includes(k)&&e.type!=='image'&&k!=='hover')continue;select(art,k,opts,fx[k],v=>pick(k,v));}
+ for(const [k,[min,max]] of Object.entries(fxNumbers)){const l=el('label',k),i=el('input');i.type='number';i.min=min;i.max=max;i.step=k==='weight'?100:1;i.value=fx[k];i.onchange=()=>pick(k,Number(i.value));l.append(i);art.append(l);}
+ for(const device of Object.keys(breakpoints))input(art,device+' type scale (%)',fx.scale[device],v=>update(x=>x.effects=makeEffects({...x.effects,scale:{...x.effects.scale,[device]:v}})),'number',60,150);
+ for(const k of ['color','background']){const line=el('div');art.append(line);input(line,'Custom '+k,fx[k]||'#222222',v=>pick(k,v),'color');button(line,'Use inherited '+k,()=>pick(k,null),fx[k]===null);}
+ art.append(el('p','Use the live page preview to check contrast, legibility and overlap. View-triggered motion uses CSS scroll timelines where supported; otherwise it remains visible.'));
+ }
  const pos=e.placement[bp];for(const k of ['column','span','row','rows'])input(wrap,k,pos[k],v=>update(x=>x.placement[bp][k]=v),'number',1,k==='column'||k==='span'?cols:24);
  const idx=canvas.elements.indexOf(e);for(const [label,d] of [['Send backward',-1],['Bring forward',1]])button(wrap,label,()=>edit(c=>{[c.elements[idx],c.elements[idx+d]]=[c.elements[idx+d],c.elements[idx]];}),idx+d<0||idx+d>=canvas.elements.length);
  button(wrap,'Duplicate element',()=>edit(c=>{const x=structuredClone(e);x.id='element-'+crypto.randomUUID();c.elements.splice(idx+1,0,x);selected=x.id;}),canvas.elements.length>=24);
