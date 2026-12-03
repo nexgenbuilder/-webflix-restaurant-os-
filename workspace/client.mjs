@@ -50,6 +50,10 @@ export function createClient(config,fetcher=fetch){
  platformProvision:i=>rpc('platform_provision',{p_name:i.name,p_slug:i.slug,p_cuisine:i.cuisine,p_model:i.model,p_currency:i.currency,p_timezone:i.timezone,p_location:i.location,p_demo:i.demo,p_owner:i.demo?null:id(i.owner)}),
  platformStatus:(org,status)=>rpc('platform_set_status',{p_org:id(org),p_status:status}),
  platformPlanModule:(org,module,planned)=>rpc('platform_plan_module',{p_org:id(org),p_module:module,p_planned:planned}),
+ publish:org=>rpc('publish_storefront',{p_org:id(org)}),
+ unpublish:org=>rpc('unpublish_storefront',{p_org:id(org)}),
+ restore:(org,version)=>{if(!Number.isSafeInteger(version)||version<1)throw Error('Invalid version');return rpc('restore_storefront',{p_org:id(org),p_version:version});},
+ storefront:slug=>{if(typeof slug!=='string'||!/^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/.test(slug))throw Error('Invalid storefront slug');return query('published_storefronts',{select:'slug,version,snapshot,published_at',slug:'eq.'+slug,limit:'1'},false);},
  publication:org=>query('published_storefronts',{select:'slug,version',org_id:'eq.'+id(org)},false)
  };
 }

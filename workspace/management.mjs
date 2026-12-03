@@ -4,7 +4,7 @@ const field=(name,label,type='text',value='',opts={})=>({name,label,type,value,.
 export function parsePrice(raw){if(typeof raw!=='string'||!/^\d{1,7}(?:\.\d{1,2})?$/.test(raw.trim()))throw Error('Enter a nonnegative amount with at most two decimal places.');const [a,b='']=raw.trim().split('.');const cents=Number(a)*100+Number(b.padEnd(2,'0'));if(cents>999999999)throw Error('Price exceeds supported range.');return cents;}
 export function renderManagement(root,{client,org,role,locations,products,run,refresh,extras}){
  root.replaceChildren();if(!['owner','admin'].includes(role)||!['active','draft'].includes(org.status))return;
- const id=org.id,{hours,menus,categories,entries,draft,versions}=extras;
+ const id=org.id,{hours,menus,categories,entries,draft,versions,pub}=extras;
  const currentTheme=draft[0]?.configuration?.theme||'cantina';
  const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
  const select=(n,l,v,options)=>field(n,l,'select',v,{options});
@@ -50,8 +50,15 @@ export function renderManagement(root,{client,org,role,locations,products,run,re
  const catalog=panel('Product catalog','Edit prices, descriptions and availability across all menu placements. Deletion is disabled.');
  for(const p of products)form(catalog,p.name+' · '+(Number(p.base_price_minor)/100).toFixed(2),productFields(p),i=>client.updateProduct(id,p.id,{...i,price:parsePrice(i.price)}));
  if(!products.length)catalog.append(node('p','Add a product inside a menu category to begin.'));
- const website=panel('Website draft and history','Theme selection is saved to the database. This version does not publish websites.');
- if(draft.length)form(website,'Change draft theme',[select('theme','Theme',currentTheme,[['cantina','Cantina'],['steakhouse','Steakhouse'],['coffee','Coffee']])],i=>client.saveDraft(id,{...draft[0].configuration,theme:i.theme}));
+ const website=panel('Website publishing','Publish only fictional development content. Drafts do not change the public snapshot until you publish.');
+ const config=draft[0]?.configuration||{};
+ if(draft.length)form(website,'Edit website branding',[select('theme','Theme',currentTheme,[['cantina','Cantina'],['steakhouse','Steakhouse'],['coffee','Coffee']]),t('tagline','Tagline',config.tagline||'',180,false),field('description','Introduction','textarea',config.description||'',{max:2000,required:false})],i=>client.saveDraft(id,{...config,theme:i.theme,tagline:i.tagline,description:i.description}));
+ website.append(node('p',pub.length?'Published version '+pub[0].version:'Not published'),node('p',locations.filter(x=>x.is_public).length+' public locations · '+menus.filter(x=>x.is_public).length+' public menus','footnote'));
+ const actions=node('div',undefined,'actions');website.append(actions);
+ function action(parent,label,fn){const b=node('button',label,'secondary');b.type='button';b.onclick=()=>run(async()=>{await fn();await refresh(id);});parent.append(b);}
+ action(actions,pub.length?'Publish new version':'Publish website',async()=>{if(!confirm('Publish this restaurant’s public business fields, selected locations and menus to the development storefront?'))return;await client.publish(id);});
+ if(pub.length){action(actions,'Unpublish',async()=>{if(!confirm('Withdraw the current public storefront?'))return;await client.unpublish(id);});const link=node('a','Open published website ↗','back');link.href='/site/?slug='+encodeURIComponent(org.slug);link.target='_blank';link.rel='noopener noreferrer';website.append(link);}
+ website.append(node('h3','Publication history'));
  if(!versions.length)website.append(node('p','No publication history.'));
- for(const v of versions)website.append(node('p','Version '+v.version+' · '+new Date(v.created_at).toLocaleString()));
+ for(const v of versions){const line=node('div',undefined,'hours-row');line.append(node('span','Version '+v.version+' · '+new Date(v.created_at).toLocaleString()));action(line,'Restore',async()=>{if(!confirm('Restore version '+v.version+' as a new published version? Your current draft will remain unchanged.'))return;await client.restore(id,Number(v.version));});website.append(line);}
 }

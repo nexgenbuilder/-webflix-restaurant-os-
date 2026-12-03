@@ -24,9 +24,10 @@ try {
  await cp(new URL('../studio/',import.meta.url),new URL('studio/',out),{recursive:true});
  await cp(new URL('../workspace/',import.meta.url),new URL('workspace/',out),{recursive:true});
  await cp(new URL('../platform/',import.meta.url),new URL('platform/',out),{recursive:true});
+ await cp(new URL('../site/',import.meta.url),new URL('site/',out),{recursive:true});
  const url=process.env.RESTAURANT_SUPABASE_URL||'',key=process.env.RESTAURANT_SUPABASE_PUBLISHABLE_KEY||'';
  if((url||key)&&(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)))throw Error('Invalid public backend config');
  await writeFile(new URL('workspace/config.mjs',out),'export default '+JSON.stringify({url,key})+';\n');
  console.log('Backend configuration: '+(url&&key?'configured (publishable key only)':'not configured'));
- console.log('Rendered storefronts, profile studio, authenticated workspace and platform command center.');
+ console.log('Rendered storefronts, profile studio, authenticated workspace, platform command center and dynamic site renderer.');
 } finally {await new Promise(r=>server.close(r));db.close();}
