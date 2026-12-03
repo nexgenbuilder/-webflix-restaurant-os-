@@ -1,0 +1,8 @@
+# Browser QA — Sprint 12
+Staging browser desk: /premium/browser-qa.html. Audits twelve static fictional pages (three brands, home/menu/story and custom art-direction homepage) across 1440x1000, 768x1024 and 390x844. Runs checks on same-origin frames with scripts disabled, not arbitrary URLs or private cloud drafts. Select an individual route or run all 36 combinations, inspect page, export findings. Detects broken image decode, document overflow, duplicate IDs, missing anchor targets, heading count, small/clipped/offscreen text. Findings are heuristics; contrast over photos, navigation clicks, keyboard interaction, real visual aesthetic judgment and client data still require review.
+Local screenshot runner:
+  npm run build
+  npm install --no-save playwright
+  npx playwright install chromium
+  npm run qa:browser
+The optional browser dependency is not installed by Vercel. Runner serves dist over loopback, allows only local and public Unsplash image requests, uses reduced-motion Chromium contexts, captures full-page PNGs and report.json in qa-output, fails on errors. Review images before approval. No external browser SaaS or paid infrastructure added. Node tests cover audit logic and matrix, not actual deployed rendering. Do not claim a 36-run pass unless the full browser report exists. Live browser and authentication QA remain required; local runner is not yet exposed through MCP. Do not commit generated screenshots of private sites or credentials.
