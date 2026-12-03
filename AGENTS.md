@@ -5,3 +5,5 @@
 - Prefer reusable configurations over brand-specific routes and UI.
 - Record implementation limits. Do not claim external integrations are working until verified.
 - Run npm test before committing; do not bypass failing checks.
+
+- Read docs/AGENT-CONTRACT.md and docs/RELEASE-CANDIDATE.md before using profile import or release operations.

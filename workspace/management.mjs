@@ -31,7 +31,7 @@ export function renderManagement(root,{client,org,role,locations,products,run,re
  form(loc,'Add location',locationFields({},true),i=>client.addLocation(id,i),'Add location');
  for(const x of locations){
   form(loc,'Edit '+x.name,locationFields(x,false),i=>client.updateLocation(id,x.id,i));
-  const box=node('div',undefined,'hours-block');box.append(node('strong',x.name+' hours'));loc.append(box);
+  const box=node('div',undefined,'hours-block');box.append(node('strong',x.name+' hours'));if(x.settings?.importedHoursNote)box.append(node('p','Imported hours note: '+x.settings.importedHoursNote+' — confirm and create intervals below.','footnote'));loc.append(box);
   for(const h of hours.filter(h=>h.location_id===x.id)){const line=node('div',undefined,'hours-row');line.append(node('span',weekdays[h.weekday]+' · '+h.opens.slice(0,5)+'–'+h.closes.slice(0,5)+(h.closes_next_day?' (+1 day)':'')));const remove=node('button','Remove','secondary');remove.type='button';remove.onclick=()=>{if(confirm('Remove this opening-hours interval?'))run(async()=>{await client.removeHours(id,h);await refresh(id);});};line.append(remove);box.append(line);}
   form(box,'Add opening interval',[select('weekday','Day','1',weekdays.map((v,k)=>[String(k),v])),field('opens','Opens','time','09:00'),field('closes','Closes','time','17:00'),check('closes_next_day','Closes next day',false)],i=>{if(!i.closes_next_day&&i.closes<=i.opens)throw Error('Closing must be after opening or marked next day.');return client.addHours(id,{...i,weekday:Number(i.weekday),location_id:x.id});},'Add interval');
  }

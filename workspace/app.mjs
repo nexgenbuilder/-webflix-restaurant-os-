@@ -1,3 +1,4 @@
+import {mountProfileImport} from '../showcase/import.mjs';
 import {createClient} from './client.mjs';import config from './config.mjs';import {renderManagement} from './management.mjs';
 const $=id=>document.getElementById(id);let client,user=null,orgs=[],roles=[],selected=null,busy=false;
 function msg(t,error=false){$('message').textContent=t;$('message').className=error?'error':''}
@@ -27,3 +28,5 @@ $('register').onclick=()=>run(async()=>{const c=credentials();if(!c)return;try{i
 $('logout').onclick=()=>run(async()=>{try{await client.logout();msg('Signed out.');}finally{signedOut();}});
 $('refresh').onclick=()=>run(()=>refresh(selected));
 $('onboard').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(async()=>{const i=Object.fromEntries(new FormData(f));for(const k of Object.keys(i))i[k]=i[k].trim();const id=await client.createRestaurant(i);f.reset();await refresh(id);msg('Restaurant created in Supabase.');});};
+
+mountProfileImport($('profile-import'),{submit:async profile=>run(async()=>{const id=await client.importProfile(profile);await refresh(id);msg('Profile imported as a private draft.');})});

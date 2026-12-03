@@ -1,3 +1,4 @@
+import {mountProfileImport} from '../showcase/import.mjs';
 import {createClient} from '../workspace/client.mjs';import config from '../workspace/config.mjs';
 const $=id=>document.getElementById(id);
 let client,user=null,authorized=false,busy=false,offset=0,total=0,items=[],selected=null;
@@ -37,3 +38,5 @@ const f=$('provision');function ownerField(){const demo=f.elements.demo.checked;
 const presets={mexican:['Maíz & Brasa demo','demo-maizybrasa','Mexican','fast-casual'],steak:['Hierro demo','demo-hierro','Steakhouse','fine-dining'],coffee:['Grano demo','demo-grano','Coffee','coffee-shop']};
 for(const b of $('presets').querySelectorAll('button'))b.onclick=()=>{const [name,slug,cuisine,model]=presets[b.dataset.preset];Object.assign(f.elements.name,{value:name});f.elements.slug.value=slug;f.elements.cuisine.value=cuisine;f.elements.model.value=model;f.elements.location.value='Main location';f.elements.demo.checked=true;ownerField();};
 f.onsubmit=e=>{e.preventDefault();run(async()=>{const i=Object.fromEntries(new FormData(f));for(const k of Object.keys(i))i[k]=i[k].trim();i.demo=f.elements.demo.checked;if(!confirm('Create '+i.name+' as a '+(i.demo?'fictional demo':'client')+' organization?'))return;const id=await client.platformProvision(i);f.reset();ownerField();offset=0;$('filter').value='';await load(id);msg('Organization provisioned in Supabase.');});};
+
+mountProfileImport($('profile-import'),{platform:true,submit:async(profile,demo,owner)=>run(async()=>{const id=await client.platformImportProfile(profile,demo,owner);offset=0;$('filter').value='';await load(id);msg('Profile provisioned as a private draft.');})});
