@@ -1,6 +1,6 @@
 {
   "name": "webflix-restaurant-os",
-  "version": "1.0.0-design.10",
+  "version": "1.0.0-design.11",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,6 +12,7 @@
     "test": "node --test tests/*.test.mjs",
     "build": "npm test && node scripts/build-preview.mjs",
     "agent": "node scripts/design-agent.mjs",
-    "release:compile": "node scripts/compile-release.mjs"
+    "release:compile": "node scripts/compile-release.mjs",
+    "mcp": "node scripts/design-mcp.mjs"
   }
 }
