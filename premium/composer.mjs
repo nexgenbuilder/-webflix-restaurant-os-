@@ -1,9 +1,10 @@
+import {mountAgent} from './agent-ui.mjs';
 import {mountCloud} from './cloud-ui.mjs';
 import {kind} from './cinematic.mjs';
 import {mountCanvasEditor} from './canvas-editor.mjs';
 import {validateBundle,assetRegistry,deleteAsset,usage,libraryBytes,categories,MAX_TOTAL} from './assets.mjs';import {prepareImage,prepareBinary,verifyDecoded,saveLocal,loadLocal} from './asset-browser.mjs';
 import {projects} from './projects.mjs';import {validateProject,defaultLayout,layoutOptions,newSection,removeSection,projectSimilarity} from './project.mjs';import {variants,fontPairs,navModes,densityModes} from './schema.mjs';import {media} from './media.mjs';import {renderProjectPage,route} from './project-render.mjs';import {demoProfiles} from '../showcase/fixtures.mjs';
-const $=id=>document.getElementById(id),clone=structuredClone;let brand=0,p=validateProject(projects[0]),page='home',selected='home',past=[],future=[];const key='webflix.composer.bundle.v1';let assets=[],logo=null,assetBusy=false,cloudOrg=null,cloudProfile=null;const registry=()=>assetRegistry(assets);const bundle=()=>validateBundle({version:1,project:p,assets,logo});const snap=()=>({project:p,assets,logo});function assign(x){p=x.project;assets=x.assets;logo=x.logo;}
+const $=id=>document.getElementById(id),clone=structuredClone;let brand=0,p=validateProject(projects[0]),page='home',selected='home',past=[],future=[];let agentPanel=null;const key='webflix.composer.bundle.v1';let assets=[],logo=null,assetBusy=false,cloudOrg=null,cloudProfile=null;const registry=()=>assetRegistry(assets);const bundle=()=>validateBundle({version:1,project:p,assets,logo});const snap=()=>({project:p,assets,logo});function assign(x){p=x.project;assets=x.assets;logo=x.logo;}
 const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n;};
 const status=t=>$('status').textContent=t;
 const pg=()=>p.pages.find(x=>x.slug===page);
@@ -64,10 +65,12 @@ $('restore').onclick=async()=>{try{if(cloudOrg)throw Error('Sign out of cloud mo
 $('import').onchange=async()=>{try{if(cloudOrg)throw Error('Sign out before importing a different local project.');const f=$('import').files[0];if(!f)return;if(f.size>35000000)throw Error('Bundle exceeds 35 MB');const raw=JSON.parse(await f.text());const b=raw.version===3?validateBundle({version:1,project:raw,assets:[],logo:null}):validateBundle(raw);if(confirm('Replace local draft and its image library?'))await restore({brand,bundle:b});}catch(e){status(e.message);}finally{$('import').value='';}};
 $('export').onclick=()=>{try{const url=URL.createObjectURL(new Blob([JSON.stringify(bundle())],{type:'application/json'}));const a=el('a');a.href=url;a.download=p.slug+'.website-bundle.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}};
 for(const b of document.querySelectorAll('[data-width]'))b.onclick=()=>{$('preview').style.width=b.dataset.width;};draw();
-function resetReference(){cloudOrg=null;cloudProfile=null;brand=0;p=validateProject(projects[0]);assets=[];logo=null;page='home';selected='home';past=[];future=[];$('brand').value=brand;$('brand').disabled=false;draw();}
+function resetReference(){agentPanel?.clear();cloudOrg=null;cloudProfile=null;brand=0;p=validateProject(projects[0]);assets=[];logo=null;page='home';selected='home';past=[];future=[];$('brand').value=brand;$('brand').disabled=false;draw();}
 mountCloud($('cloud-design'),{
  getBundle:bundle,
- onAttach:(org,profile)=>{cloudOrg=org;cloudProfile=profile;$('brand').disabled=true;past=[];future=[];draw();},
- onLoad:async b=>{if(!cloudOrg||b.project.slug!==cloudOrg.slug)throw Error('Design restaurant mismatch');assign(validateBundle(b));page='home';selected=pg().sections[0].id;past=[];future=[];draw();},
+ onAttach:(org,profile)=>{agentPanel?.clear();cloudOrg=org;cloudProfile=profile;$('brand').disabled=true;past=[];future=[];draw();},
+ onLoad:async b=>{agentPanel?.clear();if(!cloudOrg||b.project.slug!==cloudOrg.slug)throw Error('Design restaurant mismatch');assign(validateBundle(b));page='home';selected=pg().sections[0].id;past=[];future=[];draw();},
  onDetach:resetReference
 });
+
+agentPanel=mountAgent($('agent-workflow'),{getBundle:bundle,getProfile:()=>cloudProfile||demoProfiles[brand],references:()=>projects.filter((_,i)=>i!==brand).map(project=>({version:1,project,assets:[],logo:null})),applyBundle:async next=>{if(cloudOrg&&next.project.slug!==cloudOrg.slug)throw Error('Restaurant mismatch');past.push(snap());if(past.length>50)past.shift();future=[];assign(validateBundle(next));check();draw();status('Agent proposal accepted into draft.');}});

@@ -7,3 +7,5 @@
 - Run npm test before committing; do not bypass failing checks.
 
 - Read docs/AGENT-CONTRACT.md and docs/RELEASE-CANDIDATE.md before using profile import or release operations.
+
+- For website composition, use docs/DESIGN-AGENT-WORKFLOW.md. Agent output must stay a draft until explicit human review; never include credentials or publish automatically.
