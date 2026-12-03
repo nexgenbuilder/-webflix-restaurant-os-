@@ -1,3 +1,4 @@
+import {kind} from './cinematic.mjs';
 import {choices as fxChoices,numbers as fxNumbers,makeEffects} from './art-direction.mjs';
 import {allowedFamilies,breakpoints,elementTypes,styles,element,nextPlacement,starterCanvas} from './canvas.mjs';
 const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n;};
@@ -21,12 +22,14 @@ export function mountCanvasEditor(root,{page,section,registry,change}){
  let drag=null;b.onpointerdown=ev=>{if(ev.button!==0)return;drag={x:ev.clientX,y:ev.clientY,rect:grid.getBoundingClientRect()};b.setPointerCapture(ev.pointerId);};b.onpointerup=ev=>{if(!drag)return;const dx=Math.round((ev.clientX-drag.x)/(drag.rect.width/cols)),dy=Math.round((ev.clientY-drag.y)/(drag.rect.height/rows));drag=null;if(!dx&&!dy)return;ev.preventDefault();selected=e.id;edit(c=>{const x=c.elements.find(x=>x.id===e.id).placement[bp];x.column=Math.max(1,Math.min(cols-x.span+1,x.column+dx));x.row=Math.max(1,Math.min(25-x.rows,x.row+dy));});};b.onpointercancel=()=>drag=null;
  }
  const list=el('div',undefined,'canvas-layer-list');wrap.append(list);for(const [i,e] of canvas.elements.entries()){const b=button(list,(i+1)+' · '+e.type+' / '+e.id,()=>{selected=e.id;change(()=>{},true);});if(e.id===selected)b.className='active-layer';}
- const type=el('select');for(const k of elementTypes){const o=el('option',k);o.value=k;type.append(o);}wrap.append(type);
- button(wrap,'+ Add element',()=>edit(c=>{const t=type.value,eid='element-'+crypto.randomUUID();const asset=t==='image'?Object.keys(registry)[0]:'';const target=t==='button'?(page.sections.find(s=>s.id!==id)||section).id:'';c.elements.push(element(t,eid,{text:t==='heading'?'Headline':t==='text'?'Your copy':t==='button'?'Explore':'',asset,target,placement:nextPlacement(c,t)}));selected=eid;}),canvas.elements.length>=24);
+ const type=el('select');for(const k of elementTypes.filter(t=>t!=='video'||Object.values(registry).some(a=>kind(a)==='video'))){const o=el('option',k);o.value=k;type.append(o);}wrap.append(type);
+ button(wrap,'+ Add element',()=>edit(c=>{const t=type.value,eid='element-'+crypto.randomUUID();const asset=['image','video'].includes(t)?Object.keys(registry).find(id=>kind(registry[id])===t):'';const target=t==='button'?(page.sections.find(s=>s.id!==id)||section).id:'';const item=element(t,eid,{text:t==='heading'?'Headline':t==='text'?'Your copy':t==='button'?'Explore':'',asset,target,placement:nextPlacement(c,t)});if(t==='video')item.poster=Object.keys(registry).find(id=>kind(registry[id])==='image');c.elements.push(item);selected=eid;}),canvas.elements.length>=24);
  const e=canvas.elements.find(e=>e.id===selected),update=fn=>edit(c=>fn(c.elements.find(x=>x.id===e.id)));
  wrap.append(el('h4','Selected '+e.type+' · '+bp));
  if(['heading','text','button'].includes(e.type))input(wrap,'Content',e.text,v=>update(x=>x.text=v),'textarea');
- if(e.type==='image')select(wrap,'Photo',Object.entries(registry).map(([id,a])=>[id,a.name||a.alt||id]),e.asset,v=>update(x=>x.asset=v));
+ if(e.type==='image')select(wrap,'Photo',Object.entries(registry).filter(([,a])=>kind(a)==='image').map(([id,a])=>[id,a.name||a.alt||id]),e.asset,v=>update(x=>x.asset=v));
+ if(e.type==='video'){select(wrap,'Video',Object.entries(registry).filter(([,a])=>kind(a)==='video').map(([id,a])=>[id,a.name]),e.asset,v=>update(x=>x.asset=v));select(wrap,'Poster image',Object.entries(registry).filter(([,a])=>kind(a)==='image').map(([id,a])=>[id,a.name||a.alt]),e.poster,v=>update(x=>x.poster=v));wrap.append(el('p','Playback is user-initiated, muted initially, with native controls.'));}
+ if(['heading','text','button'].includes(e.type)){select(wrap,'Uploaded font',[['','System font'],...Object.entries(registry).filter(([,a])=>kind(a)==='font').map(([id,a])=>[id,a.name+' / '+a.weight+' '+a.fontStyle])],e.fontAsset||'',v=>update(x=>{if(v)x.fontAsset=v;else delete x.fontAsset;}));}
  if(e.type==='button')select(wrap,'Destination',page.sections.map(s=>[s.id,s.id]),e.target,v=>update(x=>x.target=v));
  for(const [k,options] of Object.entries(styles))select(wrap,k,options,e.style[k],v=>update(x=>x.style[k]=v));
  const art=el('details',undefined,'art-inspector');const summary=el('summary','Advanced art direction');art.append(summary);wrap.append(art);
