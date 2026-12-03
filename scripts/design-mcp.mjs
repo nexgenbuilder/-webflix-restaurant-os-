@@ -1,3 +1,4 @@
+import {validateBundle} from '../premium/assets.mjs';
 import {createClient} from '../workspace/client.mjs';
 import {createBrief,prepareProposal,review,capabilities,changeSummary} from '../premium/agent.mjs';
 import {loadRevision,saveRevision,tenantPreview} from '../premium/cloud.mjs';
@@ -12,6 +13,7 @@ const tool=(name,description,inputSchema,readOnlyHint=true)=>({name,description,
 export function createAgentService(client,{orgId,allowWrites=false,allowReview=false}={}){
  if(!uuid.test(orgId||''))throw Error('Configure one restaurant UUID');
  const tools=[tool('design_capabilities','Read supported design schema and constraints.',schema()),tool('restaurant_context','Read selected restaurant brand and business context, including private catalog data.',schema()),tool('design_history','List private revision metadata for this restaurant.',schema()),tool('design_brief','Read an exact saved revision as an agent brief. No media bytes or URLs.',schema({version:rev,includeBusiness:{type:'boolean'},goal:{type:'string',maxLength:2000}},['version'])),tool('design_validate','Validate a proposed design against an exact saved revision without saving.',schema({version:rev,proposal:{type:'object'}},['version','proposal']))];
+ if(allowWrites)tools.push(tool('design_create_draft','Create the first private design from an independently composed project. Existing restaurants with saved designs must use proposals. No publication.',schema({project:{type:'object'}},['project']),false));
  if(allowWrites)tools.push(tool('design_save_draft','Save a validated proposal as a new immutable private revision. No publication.',schema({version:rev,proposal:{type:'object'}},['version','proposal']),false));
  if(allowWrites&&allowReview)tools.push(tool('design_request_review','Submit a saved revision against the existing public catalog for human review. Does not publish.',schema({version:rev},['version']),false));
  async function organization(){if(!client.signedIn())throw Error('Sign in with a valid user session');const [all,roles]=await Promise.all([client.organizations(),client.memberships()]);const org=all.find(x=>x.id===orgId&&['draft','active'].includes(x.status));if(!org||!roles.some(x=>x.org_id===orgId&&['owner','admin'].includes(x.role)))throw Error('Restaurant access denied');return org;}
@@ -25,6 +27,7 @@ export function createAgentService(client,{orgId,allowWrites=false,allowReview=f
  if(name==='design_capabilities')return capabilities();
  const org=await organization();
  if(name==='restaurant_context')return {restaurant:{id:org.id,slug:org.slug,name:org.name,cuisines:org.cuisines,businessModels:org.business_models},business:await tenantPreview(client,org)};
+ if(name==='design_create_draft'){const rows=await history(org);if(rows.some(r=>r.state==='ready'))throw Error('Saved design exists; use design_save_draft');const b=validateBundle({version:1,project:args.project,assets:[],logo:null});if(b.project.slug!==org.slug||b.project.brand.name!==org.name)throw Error('Design identity must match selected restaurant');const report=review(b);if(report.blockers)throw Error('Resolve structural blockers first');const revision=await saveRevision(client,org,0,b);return {revision,report,published:false};}
  if(name==='design_history')return (await history(org)).map(({id,version,state,bytes,created_at})=>({id,version,state,bytes,created_at}));
  if(name==='design_request_review'){const {row}=await source(org,args.version),catalog=(await client.storefront(org.slug))[0];if(!catalog)throw Error('Reviewed public catalog required');const bytes=await client.downloadCloud(org.id,row.id);await compileRelease(bytes,{org,row,request:{id:null,org_id:org.id,revision_id:row.id,state:'pending',source_digest:row.digest,catalog_version:catalog.version},catalog});const id=await client.requestRelease(org.id,row.id,Number(catalog.version));return {id,state:'pending',published:false};}
  const {bundle,rows}=await source(org,args.version);
