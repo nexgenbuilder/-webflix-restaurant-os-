@@ -28,6 +28,6 @@ export function validateBundle(b){
  if(b.logo!==null&&(typeof b.logo!=='string'||!assets.some(a=>a.id===b.logo&&a.category==='brand')))throw Error('Logo must reference an imported brand asset');
  return {version:1,project,assets,logo:b.logo};
 }
-export function usage(bundle,id){const refs=[];for(const p of bundle.project.pages)for(const s of p.sections)if(s.media.includes(id))refs.push({page:p.slug,section:s.id});if(bundle.logo===id)refs.push({page:'all',section:'logo'});return refs;}
+export function usage(bundle,id){const refs=[];for(const p of bundle.project.pages)for(const s of p.sections)if(s.media.includes(id))refs.push({page:p.slug,section:s.id});for(const p of bundle.project.pages)for(const [section,c] of Object.entries(p.canvases||{}))for(const e of c.elements)if(e.asset===id)refs.push({page:p.slug,section,element:e.id});if(bundle.logo===id)refs.push({page:'all',section:'logo'});return refs;}
 export function deleteAsset(bundle,id){if(usage(bundle,id).length)throw Error('Remove all section and logo references before deleting this asset');return validateBundle({...bundle,assets:bundle.assets.filter(a=>a.id!==id)});}
 export function libraryBytes(assets){return assets.reduce((n,a)=>n+inspectDataURL(a.url).bytes,0);}

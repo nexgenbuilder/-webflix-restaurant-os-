@@ -1,4 +1,5 @@
 import {mkdir,writeFile,copyFile,rm,cp} from 'node:fs/promises';
+import {canvasSamples} from '../premium/canvas-samples.mjs';
 import {projects} from '../premium/projects.mjs';
 import {renderProjectPage,route} from '../premium/project-render.mjs';
 import {designs} from '../premium/designs.mjs';
@@ -35,7 +36,8 @@ try {
  await cp(new URL('../premium/',import.meta.url),new URL('premium/',out),{recursive:true});
  for(const [i,d] of designs.entries()){const dir=new URL('premium/'+d.slug+'/',out);await mkdir(dir,{recursive:true});await writeFile(new URL('index.html',dir),pageDocument(d,demoProfiles[i]));}
  for(const [i,p] of projects.entries())for(const page of p.pages){const dir=new URL(route(p.slug,page.slug).slice(1),out);await mkdir(dir,{recursive:true});await writeFile(new URL('index.html',dir),renderProjectPage(p,page.slug,demoProfiles[i]));}
- console.log('Generated nine independent multi-page reference routes and visual composer.');
+ for(const [i,p] of canvasSamples.entries()){const dir=new URL('premium/canvas/'+p.slug+'/',out);await mkdir(dir,{recursive:true});await writeFile(new URL('index.html',dir),renderProjectPage(p,'home',demoProfiles[i]));}
+ console.log('Generated nine multi-page references, three custom canvas examples and visual composer.');
  const url=process.env.RESTAURANT_SUPABASE_URL||'',key=process.env.RESTAURANT_SUPABASE_PUBLISHABLE_KEY||'';
  if((url||key)&&(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)))throw Error('Invalid public backend config');
  await writeFile(new URL('workspace/config.mjs',out),'export default '+JSON.stringify({url,key})+';\n');
