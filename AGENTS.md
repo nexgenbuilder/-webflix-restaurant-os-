@@ -9,3 +9,5 @@
 - Read docs/AGENT-CONTRACT.md and docs/RELEASE-CANDIDATE.md before using profile import or release operations.
 
 - For website composition, use docs/DESIGN-AGENT-WORKFLOW.md. Agent output must stay a draft until explicit human review; never include credentials or publish automatically.
+
+- Advanced publication: read docs/ADVANCED-PUBLICATION.md. Never activate a release without verified source and explicit human approval.

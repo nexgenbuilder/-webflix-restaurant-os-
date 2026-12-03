@@ -279,5 +279,15 @@
       "destination": "/site/",
       "permanent": false
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/r/:slug",
+      "destination": "/api/restaurant?slug=:slug&page=home"
+    },
+    {
+      "source": "/r/:slug/:page",
+      "destination": "/api/restaurant?slug=:slug&page=:page"
+    }
   ]
 }

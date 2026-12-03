@@ -1,0 +1,3 @@
+import {readFile,writeFile} from 'node:fs/promises';import {compileRelease} from '../premium/publication.mjs';
+const [input,output]=process.argv.slice(2);
+try{if(!input||!output)throw Error('Usage: npm run release:compile -- private-review.json new-compiled-release.json');const packet=JSON.parse(await readFile(input,'utf8'));if(typeof packet.source!=='string')throw Error('Invalid review packet');const result=await compileRelease(new TextEncoder().encode(packet.source),packet.manifest);await writeFile(output,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log('Validated compilation only. No publication or database write. Review output and verify live request before operator activation.');}catch(e){console.error(e.message);process.exitCode=1;}
