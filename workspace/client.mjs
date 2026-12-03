@@ -16,6 +16,18 @@ export function createClient(config,fetcher=fetch){
  const scoped=org=>({org_id:'eq.'+id(org)});
  async function write(table,method,params,data){const r=await request('/rest/v1/'+table+'?'+new URLSearchParams(params),{method,auth:true,data,prefer:'return=representation'});if(!Array.isArray(r)||r.length!==1)throw Error('Write was not confirmed. Check permissions and refresh.');return r[0];}
  const change=(table,org,record,data)=>write(table,'PATCH',{...scoped(org),id:'eq.'+id(record)},data);
+ async function storage(method,org,revision,bytes){
+  if(!session||Date.now()>=session.expiresAt){session=null;throw Error('Sign in again.');}
+  const path=id(org).toLowerCase()+'/'+id(revision).toLowerCase()+'.json';
+  if(method==='POST'&&(!(bytes instanceof Uint8Array)||bytes.byteLength<1||bytes.byteLength>6000000))throw Error('Invalid cloud bundle size');
+  const headers={apikey:config.key,Authorization:'Bearer '+session.token};
+  if(method==='POST'){headers['Content-Type']='application/json';headers['x-upsert']='false';}
+  const url=base.origin+'/storage/v1/object/'+(method==='GET'?'authenticated/':'')+'restaurant-design-drafts/'+path;
+  const r=await fetcher(url,{method,headers,body:method==='POST'?bytes:undefined,credentials:'omit',cache:'no-store',redirect:'error'});
+  if(!r.ok){if(r.status===401)session=null;throw Error('Private storage request failed ('+r.status+').');}
+  if(method==='GET'){const length=Number(r.headers.get('content-length'));if(length>6000000)throw Error('Cloud object too large');const data=new Uint8Array(await r.arrayBuffer());if(data.length>6000000)throw Error('Cloud object too large');return data;}
+  return true;
+ }
  return {
  async login(email,password){session=null;accountId=null;const r=await request('/auth/v1/token?grant_type=password',{method:'POST',data:{email,password}});if(!r?.access_token||!Number.isFinite(r.expires_in))throw Error('Incomplete auth response');session={token:r.access_token,expiresAt:Date.now()+r.expires_in*1000};try{const user=await request('/auth/v1/user',{auth:true});accountId=user.id;return user;}catch(e){session=null;accountId=null;throw e;}},
  async register(email,password){const r=await request('/auth/v1/signup',{method:'POST',data:{email,password}});return {confirmationRequired:!r?.access_token};},
@@ -62,6 +74,11 @@ export function createClient(config,fetcher=fetch){
  resolveDomain:hostname=>request('/rest/v1/rpc/resolve_domain_record',{method:'POST',data:{p_hostname:hostname},auth:false}),
  importProfile:profile=>rpc('import_restaurant_profile',{p_profile:profile}),
  platformImportProfile:(profile,demo,owner)=>rpc('platform_import_profile',{p_profile:profile,p_demo:demo,p_owner:demo?null:id(owner)}),
+ cloudRevisions:org=>query('cloud_design_revisions',{select:'id,org_id,version,state,bytes,digest,object_path,created_at,committed_at',...scoped(org),order:'version.desc',limit:'5'}),
+ reserveCloud:(org,expected,bytes,digest)=>rpc('reserve_cloud_design',{p_org:id(org),p_expected:expected,p_bytes:bytes,p_digest:digest}),
+ commitCloud:(org,revision)=>rpc('commit_cloud_design',{p_org:id(org),p_revision:id(revision)}),
+ uploadCloud:(org,revision,bytes)=>storage('POST',org,revision,bytes),
+ downloadCloud:(org,revision)=>storage('GET',org,revision),
  publication:org=>query('published_storefronts',{select:'slug,version',org_id:'eq.'+id(org)},false)
  };
 }
