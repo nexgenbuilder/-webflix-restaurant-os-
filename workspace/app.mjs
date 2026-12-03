@@ -1,8 +1,8 @@
-import {createClient} from './client.mjs';import config from './config.mjs';
+import {createClient} from './client.mjs';import config from './config.mjs';import {renderManagement} from './management.mjs';
 const $=id=>document.getElementById(id);let client,user=null,orgs=[],roles=[],selected=null,busy=false;
 function msg(t,error=false){$('message').textContent=t;$('message').className=error?'error':''}
 function row(parent,t,s){const n=document.createElement('div'),a=document.createElement('strong'),b=document.createElement('span');n.className='data-row';a.textContent=t;b.textContent=s;n.append(a,b);$(parent).append(n);}
-function clear(){selected=null;for(const id of ['locations','products','modules'])$(id).replaceChildren();$('selected').textContent='Select a business';$('meta').textContent='';$('publication').textContent='';$('loc-count').textContent='—';$('prod-count').textContent='—';}
+function clear(){$('management').replaceChildren();selected=null;for(const id of ['locations','products','modules'])$(id).replaceChildren();$('selected').textContent='Select a business';$('meta').textContent='';$('publication').textContent='';$('loc-count').textContent='—';$('prod-count').textContent='—';}
 function signedOut(){user=null;orgs=[];roles=[];clear();$('businesses').replaceChildren();$('account').textContent='Not signed in';$('org-count').textContent='0';$('auth').hidden=false;$('dashboard').hidden=true;$('logout').hidden=true;$('refresh').hidden=true;}
 async function run(fn){if(busy||!client)return;busy=true;const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await fn()}catch(e){if(user&&!client.signedIn())signedOut();msg(e.message,true)}finally{busy=false;buttons.forEach(b=>b.disabled=false)}}
 async function select(id){const o=orgs.find(x=>x.id===id);if(!o)return;clear();selected=id;$('selected').textContent=o.name;$('meta').textContent=(roles.find(x=>x.org_id===id)?.role||'member')+' · '+o.status+' · '+o.slug;
@@ -12,6 +12,11 @@ async function select(id){const o=orgs.find(x=>x.id===id);if(!o)return;clear();s
  for(const x of prod)row('products',x.name,fmt.format(Number(x.base_price_minor)/100)+(x.available?' · available':' · unavailable'));if(!prod.length)row('products','No accessible products','');
  for(const x of mod)row('modules',x.module,x.enabled?'Enabled':'Disabled');if(!mod.length)row('modules','No accessible entitlements','');
  $('publication').textContent=pub.length?'Published version '+pub[0].version:'No published version';
+ const role=roles.find(x=>x.org_id===id)?.role;
+ if(['owner','admin'].includes(role)&&['draft','active'].includes(o.status)){
+ const [hours,menus,categories,entries,draft,versions]=await Promise.all([client.hours(id),client.menus(id),client.categories(id),client.entries(id),client.draft(id),client.versions(id)]);
+ renderManagement($('management'),{client,org:o,role,locations:loc,products:prod,run,refresh:async id=>{await refresh(id);msg('Saved to Supabase.');},extras:{hours,menus,categories,entries,draft,versions}});
+ }
 }
 async function refresh(preferred){[orgs,roles]=await Promise.all([client.organizations(),client.memberships()]);$('org-count').textContent=orgs.length;$('businesses').replaceChildren();clear();for(const o of orgs){const b=document.createElement('button');b.className='secondary';b.textContent=o.name;b.onclick=()=>run(()=>select(o.id));$('businesses').append(b);}if(orgs.length)await select(orgs.some(x=>x.id===preferred)?preferred:orgs[0].id);}
 function credentials(){const f=$('auth-form');return f.reportValidity()?{email:f.elements.email.value.trim(),password:f.elements.password.value}:null;}

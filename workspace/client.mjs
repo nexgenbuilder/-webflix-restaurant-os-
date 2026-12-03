@@ -2,26 +2,48 @@ export function createClient(config,fetcher=fetch){
  const base=new URL(config.url);
  if(base.protocol!=='https:'||!base.hostname.endsWith('.supabase.co')||base.pathname!=='/'||base.search||base.hash||base.username||base.password||base.port||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key))throw Error('Invalid development backend configuration');
  let session=null;
- async function request(path,{method='GET',data,auth=false}={}){
+ async function request(path,{method='GET',data,auth=false,prefer}={}){
   if(auth&&(!session||Date.now()>=session.expiresAt)){session=null;throw Error('Sign in again.');}
   const headers={apikey:config.key,Accept:'application/json'};if(auth)headers.Authorization='Bearer '+session.token;if(data!==undefined)headers['Content-Type']='application/json';
+  if(prefer)headers.Prefer=prefer;
   const r=await fetcher(base.origin+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',credentials:'omit',redirect:'error'});
   if(!r.ok){if(auth&&r.status===401)session=null;throw Error(r.status===401?'Sign in required or invalid credentials.':r.status===403?'Action not permitted.':r.status===409?'Identifier already in use.':r.status===429?'Rate limit reached.':'Request failed ('+r.status+').');}
   const text=await r.text();return text?JSON.parse(text):null;
  }
  const query=(table,params,auth=true)=>request('/rest/v1/'+table+'?'+new URLSearchParams(params),{auth});
  const id=v=>{if(typeof v!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))throw Error('Invalid record ID');return v;};
+ const rpc=(name,data)=>request('/rest/v1/rpc/'+name,{method:'POST',auth:true,data});
+ const scoped=org=>({org_id:'eq.'+id(org)});
+ async function write(table,method,params,data){const r=await request('/rest/v1/'+table+'?'+new URLSearchParams(params),{method,auth:true,data,prefer:'return=representation'});if(!Array.isArray(r)||r.length!==1)throw Error('Write was not confirmed. Check permissions and refresh.');return r[0];}
+ const change=(table,org,record,data)=>write(table,'PATCH',{...scoped(org),id:'eq.'+id(record)},data);
  return {
  async login(email,password){session=null;const r=await request('/auth/v1/token?grant_type=password',{method:'POST',data:{email,password}});if(!r?.access_token||!Number.isFinite(r.expires_in))throw Error('Incomplete auth response');session={token:r.access_token,expiresAt:Date.now()+r.expires_in*1000};try{return await request('/auth/v1/user',{auth:true});}catch(e){session=null;throw e;}},
  async register(email,password){const r=await request('/auth/v1/signup',{method:'POST',data:{email,password}});return {confirmationRequired:!r?.access_token};},
  async logout(){try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST',auth:true});}finally{session=null;}},
  signedIn:()=>!!session&&Date.now()<session.expiresAt,
- organizations:()=>query('organizations',{select:'id,slug,name,status,settings',order:'created_at.desc'}),
+ organizations:()=>query('organizations',{select:'id,slug,name,status,settings,cuisines,business_models',order:'created_at.desc'}),
  memberships:()=>query('org_members',{select:'org_id,role'}),
  createRestaurant:i=>request('/rest/v1/rpc/create_restaurant',{method:'POST',auth:true,data:{p_name:i.name,p_slug:i.slug,p_cuisine:i.cuisine,p_model:i.model,p_currency:i.currency,p_timezone:i.timezone,p_location:i.location}}),
- locations:org=>query('locations',{select:'id,name,timezone,is_public',org_id:'eq.'+id(org)}),
- products:org=>query('products',{select:'id,name,base_price_minor,available',org_id:'eq.'+id(org)}),
+ locations:org=>query('locations',{select:'id,slug,name,timezone,address,is_public',org_id:'eq.'+id(org)}),
+ products:org=>query('products',{select:'id,name,description,base_price_minor,available',org_id:'eq.'+id(org)}),
  modules:org=>query('org_modules',{select:'module,enabled',org_id:'eq.'+id(org)}),
+ updateBusiness:(org,i)=>write('organizations','PATCH',{id:'eq.'+id(org)},{name:i.name,cuisines:i.cuisines}),
+ addLocation:(org,i)=>write('locations','POST',{}, {org_id:id(org),slug:i.slug,name:i.name,timezone:i.timezone,address:{line1:i.address},is_public:i.is_public}),
+ updateLocation:(org,record,i)=>change('locations',org,record,{name:i.name,timezone:i.timezone,address:{line1:i.address},is_public:i.is_public}),
+ hours:org=>query('opening_hours',{select:'location_id,weekday,opens,closes,closes_next_day',...scoped(org),order:'weekday,opens'}),
+ addHours:(org,i)=>write('opening_hours','POST',{}, {org_id:id(org),location_id:id(i.location_id),weekday:i.weekday,opens:i.opens,closes:i.closes,closes_next_day:i.closes_next_day}),
+ removeHours:(org,i)=>write('opening_hours','DELETE',{...scoped(org),location_id:'eq.'+id(i.location_id),weekday:'eq.'+i.weekday,opens:'eq.'+i.opens}),
+ menus:org=>query('menus',{select:'id,name,is_public',...scoped(org),order:'name'}),
+ categories:org=>query('menu_categories',{select:'id,menu_id,name,position',...scoped(org),order:'position,name'}),
+ entries:org=>query('menu_entries',{select:'menu_id,category_id,product_id',...scoped(org)}),
+ addMenu:(org,name)=>write('menus','POST',{}, {org_id:id(org),name,is_public:false}),
+ updateMenu:(org,record,i)=>change('menus',org,record,{name:i.name,is_public:i.is_public}),
+ addCategory:(org,i)=>write('menu_categories','POST',{}, {org_id:id(org),menu_id:id(i.menu_id),name:i.name}),
+ addProduct:(org,i)=>rpc('add_menu_product',{p_org:id(org),p_menu:id(i.menu_id),p_category:id(i.category_id),p_name:i.name,p_description:i.description,p_price:i.price,p_available:i.available}),
+ updateProduct:(org,record,i)=>change('products',org,record,{name:i.name,description:i.description,base_price_minor:i.price,available:i.available}),
+ draft:org=>query('website_drafts',{select:'configuration,updated_at',...scoped(org)}),
+ saveDraft:(org,configuration)=>write('website_drafts','PATCH',scoped(org),{configuration,updated_at:new Date().toISOString()}),
+ versions:org=>query('storefront_versions',{select:'version,created_at',...scoped(org),order:'version.desc',limit:'30'}),
  publication:org=>query('published_storefronts',{select:'slug,version',org_id:'eq.'+id(org)},false)
  };
 }
